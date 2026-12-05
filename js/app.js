@@ -1,9 +1,9 @@
-let map, pickupMarker, dropoffMarker, routeLine;
+let map, pickupMarker, dropoffMarker, routeLine, searchTimer;
 
 function initMap() {
-  map = L.map("map").setView(CONFIG.DEFAULT_CENTER, 14);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: "© OpenStreetMap"
+  map = L.map("map", { zoomControl: false }).setView(CONFIG.DEFAULT_CENTER, 14);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+    attribution: "© OpenStreetMap © CARTO"
   }).addTo(map);
 
   map.on("click", function (e) {
@@ -18,25 +18,47 @@ function initMap() {
 
 function setMapMode(mode) {
   state.mapMode = mode;
-  document.getElementById("btn-set-pickup").classList.toggle("active-pickup", mode === "pickup");
-  document.getElementById("btn-set-dropoff").classList.toggle("active-dropoff", mode === "dropoff");
+  document.getElementById("mode-pickup").classList.toggle("active-pickup", mode === "pickup");
+  document.getElementById("mode-dropoff").classList.toggle("active-dropoff", mode === "dropoff");
 }
 
-async function setPickupPoint(lat, lng) {
+async function setPickupPoint(lat, lng, labelText = "") {
   state.pickupLatLng = [lat, lng];
   if (pickupMarker) map.removeLayer(pickupMarker);
-  pickupMarker = L.marker([lat, lng]).addTo(map).bindPopup("نقطة الانطلاق").openPopup();
-  const addr = await reverseGeocode(lat, lng);
-  if (addr) document.getElementById("pickupText").value = addr;
+  pickupMarker = L.circleMarker([lat, lng], {
+    radius: 9,
+    fillColor: "#10b981",
+    color: "#ffffff",
+    weight: 2.5,
+    fillOpacity: 1
+  }).addTo(map).bindPopup("نقطة الانطلاق").openPopup();
+
+  if (labelText) {
+    document.getElementById("pickupText").value = labelText;
+  } else {
+    const addr = await reverseGeocode(lat, lng);
+    if (addr) document.getElementById("pickupText").value = addr;
+  }
   calculateRoute();
 }
 
-async function setDropoffPoint(lat, lng) {
+async function setDropoffPoint(lat, lng, labelText = "") {
   state.dropoffLatLng = [lat, lng];
   if (dropoffMarker) map.removeLayer(dropoffMarker);
-  dropoffMarker = L.marker([lat, lng]).addTo(map).bindPopup("نقطة الوصول").openPopup();
-  const addr = await reverseGeocode(lat, lng);
-  if (addr) document.getElementById("dropoffText").value = addr;
+  dropoffMarker = L.circleMarker([lat, lng], {
+    radius: 9,
+    fillColor: "#f87171",
+    color: "#ffffff",
+    weight: 2.5,
+    fillOpacity: 1
+  }).addTo(map).bindPopup("الوجهة").openPopup();
+
+  if (labelText) {
+    document.getElementById("dropoffText").value = labelText;
+  } else {
+    const addr = await reverseGeocode(lat, lng);
+    if (addr) document.getElementById("dropoffText").value = addr;
+  }
   calculateRoute();
 }
 
@@ -50,7 +72,7 @@ function locateUser() {
       setPickupPoint(latitude, longitude);
       setMapMode("dropoff");
     },
-    () => showToast("تعذر الوصول للموقع، حدده يدوياً على الخريطة")
+    () => showToast("تعذر الوصول للموقع، اختر من الخريطة أو البحث")
   );
 }
 
@@ -66,6 +88,59 @@ async function reverseGeocode(lat, lng) {
   }
 }
 
+function handlePlaceSearch(type) {
+  clearTimeout(searchTimer);
+  const inputId = type === "pickup" ? "pickupText" : "dropoffText";
+  const listId = type === "pickup" ? "pickup-suggestions" : "dropoff-suggestions";
+  const query = document.getElementById(inputId).value.trim();
+  const listEl = document.getElementById(listId);
+
+  if (query.length < 3) {
+    listEl.style.display = "none";
+    return;
+  }
+
+  searchTimer = setTimeout(async () => {
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+        query + " مصر"
+      )}&accept-language=ar&limit=5`;
+      const res = await fetch(url);
+      const places = await res.json();
+
+      if (!places.length) {
+        listEl.style.display = "none";
+        return;
+      }
+
+      listEl.innerHTML = places
+        .map((p) => {
+          const shortName = p.display_name.split(",").slice(0, 3).join("، ");
+          return `<div class="suggestion-item" onclick="pickSearchPlace('${type}', ${p.lat}, ${p.lon}, '${shortName.replace(
+            /'/g,
+            ""
+          )}')">${shortName}</div>`;
+        })
+        .join("");
+      listEl.style.display = "block";
+    } catch (e) {
+      listEl.style.display = "none";
+    }
+  }, 350);
+}
+
+function pickSearchPlace(type, lat, lon, name) {
+  const listId = type === "pickup" ? "pickup-suggestions" : "dropoff-suggestions";
+  document.getElementById(listId).style.display = "none";
+  map.setView([lat, lon], 15);
+  if (type === "pickup") {
+    setPickupPoint(lat, lon, name);
+    setMapMode("dropoff");
+  } else {
+    setDropoffPoint(lat, lon, name);
+  }
+}
+
 async function calculateRoute() {
   if (!state.pickupLatLng || !state.dropoffLatLng) return;
   const [lat1, lon1] = state.pickupLatLng;
@@ -76,12 +151,14 @@ async function calculateRoute() {
     const data = await res.json();
     if (data.routes && data.routes.length > 0) {
       const route = data.routes[0];
-      state.distanceKm = Math.max(1, (route.distance / 1000).toFixed(1));
+      state.distanceKm = Math.max(1, Number((route.distance / 1000).toFixed(1)));
       state.durationMin = Math.max(3, Math.round(route.duration / 60));
 
       if (routeLine) map.removeLayer(routeLine);
-      routeLine = L.geoJSON(route.geometry, { style: { color: "#10b981", weight: 5 } }).addTo(map);
-      map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+      routeLine = L.geoJSON(route.geometry, {
+        style: { color: "#10b981", weight: 5, opacity: 0.9 }
+      }).addTo(map);
+      map.fitBounds(routeLine.getBounds(), { padding: [32, 32] });
       updatePrices();
     }
   } catch (e) {
@@ -96,24 +173,29 @@ function updatePrices() {
   const pTaxi = Math.round(s.baseTaxi + d * s.kmTaxi);
   const pEco = Math.round(s.baseEco + d * s.kmEco);
 
-  document.getElementById("price-private").innerText = pPriv + " ج";
-  document.getElementById("price-taxi").innerText = pTaxi + " ج";
-  document.getElementById("price-eco").innerText = pEco + " ج";
+  document.getElementById("fare-private").innerText = pPriv + " ج";
+  document.getElementById("fare-taxi").innerText = pTaxi + " ج";
+  document.getElementById("fare-eco").innerText = pEco + " ج";
 
-  let rawPrice = pPriv;
-  if (state.selectedVehicle === "تاكسي") rawPrice = pTaxi;
-  if (state.selectedVehicle === "اقتصادي") rawPrice = pEco;
+  let chosenBase = pPriv;
+  if (state.selectedVehicle === "تاكسي") chosenBase = pTaxi;
+  if (state.selectedVehicle === "اقتصادي") chosenBase = pEco;
 
-  state.finalPrice = Math.max(5, rawPrice - state.discountApplied);
-  document.getElementById("disp-dist").innerText = d + " كم";
-  document.getElementById("disp-time").innerText = state.durationMin + " دقيقة";
-  document.getElementById("disp-price").innerText = state.finalPrice + " ج.م";
+  const offerInputVal = Number(document.getElementById("customFareInput")?.value || 0);
+  const activeFare = offerInputVal > 0 ? offerInputVal : chosenBase;
+
+  state.baseTripPrice = activeFare;
+  state.finalPrice = Math.max(5, activeFare - state.discountApplied);
+
+  document.getElementById("sum-dist").innerText = d + " كم";
+  document.getElementById("sum-time").innerText = state.durationMin + " د";
+  document.getElementById("sum-price").innerText = state.finalPrice + " ج.م";
 }
 
 function selectVehicle(type, el) {
   state.selectedVehicle = type;
-  document.querySelectorAll(".v-card").forEach((c) => c.classList.remove("selected"));
-  el.classList.add("selected");
+  document.querySelectorAll(".fleet-item").forEach((c) => c.classList.remove("active"));
+  el.classList.add("active");
   updatePrices();
 }
 
@@ -122,9 +204,12 @@ function renderPromoBanner() {
   const area = document.getElementById("promo-area");
   if (activeOffer) {
     area.innerHTML = `
-      <div class="promo-banner">
-        <div><strong>عرض خاص:</strong> ${activeOffer.title}</div>
-        <div class="promo-code-badge" onclick="copyPromo('${activeOffer.code}')">${activeOffer.code}</div>
+      <div class="promo-card">
+        <div>
+          <div style="font-size:13px; font-weight:800;">${activeOffer.title}</div>
+          <div style="font-size:11px; color:var(--muted);">اضغط على الكود لتطبيقه فوراً</div>
+        </div>
+        <div class="promo-chip" onclick="copyPromo('${activeOffer.code}')">${activeOffer.code}</div>
       </div>`;
   } else {
     area.innerHTML = "";
@@ -143,9 +228,9 @@ function applyPromo() {
     state.discountApplied = Number(found.discount);
     state.appliedPromo = code;
     updatePrices();
-    showToast(`تم تطبيق خصم ${found.discount} جنيه!`);
+    showToast(`تم خصم ${found.discount} جنيه!`);
   } else {
-    showToast("كود الخصم غير صحيح أو منتهي");
+    showToast("الكود غير صحيح أو منتهي");
   }
 }
 
@@ -156,12 +241,12 @@ async function submitOrder() {
   const dropoffText = document.getElementById("dropoffText").value.trim();
 
   if (!name || !phone || !pickupText || !dropoffText) {
-    return showToast("من فضلك أكمل بيانات الاسم والموبايل والعنوان");
+    return showToast("أكمل بياناتك ونقطة الانطلاق والوجهة");
   }
 
   const btn = document.getElementById("btn-order");
   btn.disabled = true;
-  btn.innerText = "جاري إرسال طلبك للكباتن...";
+  btn.innerText = "جاري البحث عن كابتن...";
 
   const payload = {
     action: "createOrder",
@@ -179,11 +264,11 @@ async function submitOrder() {
 
   const res = await apiCall(payload);
   btn.disabled = false;
-  btn.innerText = "تأكيد وطلب الكابتن الآن";
+  btn.innerText = "اطلب الكابتن الآن";
 
   if (res && res.status === "success") {
     localStorage.setItem("lastOrderId", res.orderId);
-    showToast("تم إرسال طلبك بنجاح! جاري البحث عن أقرب كابتن...");
+    showToast("تم إرسال طلبك! جاري توصيلك بأقرب كابتن");
     loadData();
   }
 }
@@ -194,17 +279,28 @@ function renderRiderTracking() {
   const order = state.orders.find((o) => o.id === lastId);
   if (!order) return;
 
+  const badgeClass =
+    order.status === "مكتمل" ? "st-done" : order.status === "جاري التنفيذ" ? "st-run" : "st-wait";
+
+  const driverBox = order.driverName
+    ? `<div style="margin-top:10px; padding:12px; border-radius:14px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35);">
+         <div style="font-weight:800; color:#34d399;">الكابتن في طريقه إليك: ${order.driverName}</div>
+         <div style="margin-top:6px;">
+           <a href="tel:${order.driverPhone}" class="btn btn-primary btn-sm">اتصال بالكابتن (${order.driverPhone})</a>
+         </div>
+       </div>`
+    : `<div style="margin-top:8px; font-size:13px; color:var(--warning);">جاري البحث عن كابتن قريب... سيتم تحديث الحالة تلقائياً</div>`;
+
   const card = document.getElementById("rider-tracking-card");
   card.style.display = "block";
-  const driverHtml = order.driverName
-    ? `<div style="margin-top:8px; padding:10px; background:rgba(16,185,129,0.1); border-radius:10px;">
-         <strong>الكابتن:</strong> ${order.driverName} | <strong>الموبايل:</strong> <a href="tel:${order.driverPhone}" style="color:#34d399;">${order.driverPhone}</a>
-       </div>`
-    : `<div style="color:#fbbf24; margin-top:6px;">في انتظار قبول أقرب كابتن...</div>`;
-
-  document.getElementById("rider-tracking-info").innerHTML = `
-    <div><strong>رقم الطلب:</strong> ${order.id} | <strong>الحالة:</strong> <span class="badge badge-active">${order.status}</span></div>
-    <div style="font-size:13px; color:var(--muted); margin-top:4px;">من: ${order.pickupText} ← إلى: ${order.dropoffText} (${order.price} ج.م)</div>
-    ${driverHtml}
+  document.getElementById("rider-tracking-content").innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>طلب #${order.id}</strong>
+      <span class="status-badge ${badgeClass}">${order.status}</span>
+    </div>
+    <div style="font-size:13px; color:var(--muted); margin-top:6px;">
+      ${order.pickupText} ← ${order.dropoffText} • <strong>${order.price} ج.م</strong>
+    </div>
+    ${driverBox}
   `;
 }
