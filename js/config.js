@@ -1,5 +1,5 @@
 const CONFIG = {
-  SCRIPT_URL: "ضع_رابط_GOOGLE_APPS_SCRIPT_هنا",
+  SCRIPT_URL: "https://script.google.com/macros/s/AKfycbysD_lVR1Zm2xz_r4wprY6G4z6OobisqLJWiMFtHATnhSwRse-4yOvrrfvf22vTj8OBbw/exec",
   ADMIN_PASS: "123456",
   DEFAULT_CENTER: [29.3084, 30.8428],
   REFRESH_INTERVAL: 15000
