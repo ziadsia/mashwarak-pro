@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مشوارك | لوحة تحكم الإدارة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="brand">مشوارك <span>ADMIN</span></div>
+    <a href="index.html" class="btn btn-secondary btn-sm" style="text-decoration:none;">الموقع الرئيسي</a>
+  </nav>
+
+  <div class="container">
+    <div id="admin-lock-box" class="card" style="max-width:400px; margin:40px auto; text-align:center;">
+      <h3>لوحة تحكم الإدارة</h3>
+      <div class="form-group">
+        <input type="password" id="adminPassInput" placeholder="أدخل كلمة مرور الإدارة" />
+      </div>
+      <button class="btn btn-primary" onclick="unlockAdmin()">دخول</button>
+    </div>
+
+    <div id="admin-panel" style="display:none;">
+      <div class="stats-grid">
+        <div class="stat-box"><h3 id="adm-total-orders">0</h3><p>إجمالي الطلبات</p></div>
+        <div class="stat-box"><h3 id="adm-active-orders">0</h3><p>طلبات جارية</p></div>
+        <div class="stat-box"><h3 id="adm-total-drivers">0</h3><p>الكباتن المسجلين</p></div>
+        <div class="stat-box"><h3 id="adm-revenue">0 ج</h3><p>إجمالي حركة التشغيل</p></div>
+      </div>
+
+      <div class="sub-tabs">
+        <button class="sub-tab active" onclick="switchAdminTab('orders', this)">إدارة الطلبات</button>
+        <button class="sub-tab" onclick="switchAdminTab('drivers', this)">إدارة الكباتن</button>
+        <button class="sub-tab" onclick="switchAdminTab('offers', this)">العروض والخصومات</button>
+        <button class="sub-tab" onclick="switchAdminTab('pricing', this)">إعدادات التسعير</button>
+        <button class="sub-tab" onclick="loadData()">تحديث البيانات</button>
+      </div>
+
+      <div id="adm-tab-orders" class="card">
+        <div class="card-title"><span>جميع الطلبات</span></div>
+        <div id="admin-orders-list"></div>
+      </div>
+
+      <div id="adm-tab-drivers" class="card" style="display:none;">
+        <div class="card-title"><span>الكباتن وطلبات الانضمام</span></div>
+        <div id="admin-drivers-list"></div>
+      </div>
+
+      <div id="adm-tab-offers" class="card" style="display:none;">
+        <div class="card-title"><span>إضافة عرض / كود خصم جديد</span></div>
+        <div class="grid-2">
+          <div class="form-group"><label>كود الخصم</label><input type="text" id="newOfferCode" placeholder="مثال: SAVE15" /></div>
+          <div class="form-group"><label>قيمة الخصم بالجنيه</label><input type="number" id="newOfferDiscount" placeholder="15" /></div>
+        </div>
+        <div class="form-group"><label>وصف العرض للعملاء</label><input type="text" id="newOfferTitle" placeholder="مثال: خصم 15 جنيه بمناسبة الافتتاح!" /></div>
+        <button class="btn btn-primary" onclick="addOffer()">نشر العرض</button>
+        <hr style="border-color:var(--border); margin:16px 0;">
+        <div id="admin-offers-list"></div>
+      </div>
+
+      <div id="adm-tab-pricing" class="card" style="display:none;">
+        <div class="card-title"><span>ضبط تسعيرة الكيلومتر وفتحة العداد</span></div>
+        <div class="grid-2">
+          <div class="form-group"><label>فتحة عداد الملاكي (ج)</label><input type="number" id="set-basePrivate" /></div>
+          <div class="form-group"><label>سعر الكيلو ملاكي (ج)</label><input type="number" id="set-kmPrivate" /></div>
+          <div class="form-group"><label>فتحة عداد التاكسي (ج)</label><input type="number" id="set-baseTaxi" /></div>
+          <div class="form-group"><label>سعر الكيلو تاكسي (ج)</label><input type="number" id="set-kmTaxi" /></div>
+          <div class="form-group"><label>فتحة عداد الاقتصادي (ج)</label><input type="number" id="set-baseEco" /></div>
+          <div class="form-group"><label>سعر الكيلو اقتصادي (ج)</label><input type="number" id="set-kmEco" /></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveSettings()">حفظ التسعيرة الجديدة</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    window.onload = async () => {
+      await loadData();
+      setInterval(loadData, CONFIG.REFRESH_INTERVAL);
+    };
+  </script>
+</body>
+</html>
