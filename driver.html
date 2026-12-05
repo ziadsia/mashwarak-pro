@@ -3,34 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مشوارك كابتن | بوابة السائقين</title>
+  <title>مشوارك كابتن | استقبال الرحلات</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 
-  <nav class="navbar">
-    <div class="brand">مشوارك <span>كابتن</span></div>
-    <a href="index.html" class="btn btn-secondary btn-sm" style="text-decoration:none;">واجهة الركاب</a>
-  </nav>
+  <header class="topbar">
+    <div class="logo">
+      <span class="logo-dot"></span>
+      <span>مشوارك</span>
+      <span class="pill-tag">بوابة الكابتن</span>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="loadData()">تحديث</button>
+  </header>
 
-  <div class="container">
-    <div id="driver-auth-box" class="card">
-      <div class="sub-tabs">
-        <button class="sub-tab active" onclick="toggleDriverAuth('login', this)">دخول الكباتن</button>
-        <button class="sub-tab" onclick="toggleDriverAuth('register', this)">تسجيل كابتن جديد</button>
+  <main class="panel-wrap">
+    <div id="driver-auth-box" class="sheet-card">
+      <div class="tabs-bar">
+        <button class="tab-pill active" onclick="toggleDriverAuth('login', this)">دخول الكباتن</button>
+        <button class="tab-pill" onclick="toggleDriverAuth('register', this)">تسجيل كابتن جديد</button>
       </div>
 
       <div id="driver-login-form">
         <div class="form-group">
-          <label>رقم الموبايل المسجل</label>
+          <label>رقم الموبايل</label>
           <input type="tel" id="drvLoginPhone" placeholder="010xxxxxxxx" />
         </div>
         <div class="form-group">
           <label>الرقم السري (PIN)</label>
           <input type="password" id="drvLoginPin" placeholder="****" />
         </div>
-        <button class="btn btn-primary" onclick="loginDriver()">دخول لوحة الكابتن</button>
+        <button class="btn btn-primary" onclick="loginDriver()">دخول</button>
       </div>
 
       <div id="driver-reg-form" style="display:none;">
@@ -39,7 +43,7 @@
           <div class="form-group"><label>رقم الموبايل</label><input type="tel" id="regPhone" placeholder="010xxxxxxxx" /></div>
         </div>
         <div class="grid-2">
-          <div class="form-group"><label>اختر رقم سري (PIN)</label><input type="text" id="regPin" placeholder="مثال: 1234" /></div>
+          <div class="form-group"><label>الرقم السري (PIN)</label><input type="text" id="regPin" placeholder="مثال: 1234" /></div>
           <div class="form-group">
             <label>فئة المركبة</label>
             <select id="regVehicleType">
@@ -50,18 +54,18 @@
           </div>
         </div>
         <div class="grid-2">
-          <div class="form-group"><label>نوع السيارة والموديل</label><input type="text" id="regCarModel" placeholder="مثال: هيونداي فيرنا 2016" /></div>
-          <div class="form-group"><label>مناطق العمل</label><input type="text" id="regArea" placeholder="مثال: المدينة والمراكز" /></div>
+          <div class="form-group"><label>نوع المركبة والموديل</label><input type="text" id="regCarModel" placeholder="مثال: لانوس 2016" /></div>
+          <div class="form-group"><label>مناطق العمل</label><input type="text" id="regArea" placeholder="مثال: وسط المدينة - المركز" /></div>
         </div>
         <button class="btn btn-primary" onclick="registerDriver()">إرسال طلب الانضمام</button>
       </div>
     </div>
 
     <div id="driver-dashboard" style="display:none;">
-      <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div class="sheet-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
           <strong id="drv-welcome" style="font-size:17px;">أهلاً كابتن</strong>
-          <div id="drv-status-text" style="font-size:12px; color:var(--primary); margin-top:4px;">الحالة: نشط</div>
+          <div id="drv-status-text" style="font-size:12px; color:var(--primary); margin-top:4px;">الحالة: متاح</div>
         </div>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-secondary btn-sm" onclick="toggleDriverOnline()">تغيير الحالة</button>
@@ -69,25 +73,22 @@
         </div>
       </div>
 
-      <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr);">
-        <div class="stat-box"><h3 id="drv-earnings">0 ج</h3><p>إجمالي قيمة مشاويرك</p></div>
-        <div class="stat-box"><h3 id="drv-trips-count">0</h3><p>مشاوير مكتملة</p></div>
+      <div class="stats-row" style="grid-template-columns: repeat(2, 1fr);">
+        <div class="stat-card"><h3 id="drv-earnings">0 ج</h3><p>إجمالي قيمة مشاويرك</p></div>
+        <div class="stat-card"><h3 id="drv-trips-count">0</h3><p>مشاوير مكتملة</p></div>
       </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>الطلبات المتاحة الآن</span>
-          <button class="btn btn-secondary btn-sm" onclick="loadData()">تحديث الطلبات</button>
-        </div>
+      <div class="sheet-card">
+        <div class="section-title"><span>الطلبات المتاحة الآن</span></div>
         <div id="driver-available-orders">جاري التحميل...</div>
       </div>
 
-      <div class="card">
-        <div class="card-title"><span>مشوارك الحالي / سجل مشاويرك</span></div>
+      <div class="sheet-card">
+        <div class="section-title"><span>رحلاتك الحالية والسابقة</span></div>
         <div id="driver-my-orders"></div>
       </div>
     </div>
-  </div>
+  </main>
 
   <div id="toast" class="toast"></div>
 
