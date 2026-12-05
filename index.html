@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مشوارك | اطلب توصيلتك في ثواني</title>
+  <title>مشوارك | توصيل سريع في محافظتك</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -11,86 +11,112 @@
 </head>
 <body>
 
-  <nav class="navbar">
-    <div class="brand">مشوارك <span>توصيل سريع</span></div>
-    <button class="btn btn-secondary btn-sm" onclick="locateUser()">موقعي GPS</button>
-  </nav>
+  <header class="topbar">
+    <div class="logo">
+      <span class="logo-dot"></span>
+      <span>مشوارك</span>
+      <span class="pill-tag">سريع ومباشر</span>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="locateUser()">موقعي</button>
+  </header>
 
-  <div class="container">
+  <main class="ride-app">
     <div id="promo-area"></div>
 
-    <div class="card">
-      <div class="card-title">
-        <span>حدد مسار مشوارك على الخريطة</span>
-      </div>
+    <div class="mode-switch">
+      <button type="button" id="mode-pickup" class="mode-chip active-pickup" onclick="setMapMode('pickup')">
+        نقطة الانطلاق
+      </button>
+      <button type="button" id="mode-dropoff" class="mode-chip" onclick="setMapMode('dropoff')">
+        نقطة الوصول
+      </button>
+    </div>
 
-      <div class="map-controls">
-        <button type="button" id="btn-set-pickup" class="map-mode-btn active-pickup" onclick="setMapMode('pickup')">1. اضغط لتحديد الانطلاق</button>
-        <button type="button" id="btn-set-dropoff" class="map-mode-btn" onclick="setMapMode('dropoff')">2. اضغط لتحديد الوجهة</button>
-      </div>
-
+    <div class="map-wrapper">
       <div id="map"></div>
+      <button type="button" class="floating-gps-btn" onclick="locateUser()">تحديد موقعي GPS</button>
+    </div>
 
-      <div class="grid-2">
-        <div class="form-group">
-          <label>نقطة الانطلاق</label>
-          <input type="text" id="pickupText" placeholder="مثال: وسط البلد / ميدان..." required />
-        </div>
-        <div class="form-group">
-          <label>نقطة الوصول</label>
-          <input type="text" id="dropoffText" placeholder="مثال: الجامعة / المستشفى..." required />
-        </div>
+    <section class="sheet-card">
+      <div class="section-title">
+        <span>إلى أين تذهب؟</span>
+      </div>
+
+      <div class="search-box-wrap">
+        <label>من أين؟</label>
+        <input type="text" id="pickupText" placeholder="ابحث عن شارع أو ميدان أو اضغط على الخريطة" oninput="handlePlaceSearch('pickup')" />
+        <div id="pickup-suggestions" class="suggestions-list"></div>
+      </div>
+
+      <div class="search-box-wrap">
+        <label>إلى أين؟</label>
+        <input type="text" id="dropoffText" placeholder="اكتب وجهتك أو حددها على الخريطة" oninput="handlePlaceSearch('dropoff')" />
+        <div id="dropoff-suggestions" class="suggestions-list"></div>
       </div>
 
       <label>اختر فئة المركبة</label>
-      <div class="vehicles">
-        <div class="v-card selected" onclick="selectVehicle('ملاكي', this)">
-          <div class="v-name">ملاكي</div>
-          <div class="v-price" id="price-private">25 ج</div>
+      <div class="fleet-grid">
+        <div class="fleet-item active" onclick="selectVehicle('ملاكي', this)">
+          <div class="fleet-title">ملاكي</div>
+          <div class="fleet-sub">مريح وخاص</div>
+          <div class="fleet-fare" id="fare-private">25 ج</div>
         </div>
-        <div class="v-card" onclick="selectVehicle('تاكسي', this)">
-          <div class="v-name">تاكسي</div>
-          <div class="v-price" id="price-taxi">20 ج</div>
+        <div class="fleet-item" onclick="selectVehicle('تاكسي', this)">
+          <div class="fleet-title">تاكسي</div>
+          <div class="fleet-sub">سريع بالمدينة</div>
+          <div class="fleet-fare" id="fare-taxi">20 ج</div>
         </div>
-        <div class="v-card" onclick="selectVehicle('اقتصادي', this)">
-          <div class="v-name">اقتصادي</div>
-          <div class="v-price" id="price-eco">12 ج</div>
+        <div class="fleet-item" onclick="selectVehicle('اقتصادي', this)">
+          <div class="fleet-title">اقتصادي</div>
+          <div class="fleet-sub">أوفر للمشاوير</div>
+          <div class="fleet-fare" id="fare-eco">12 ج</div>
         </div>
       </div>
 
-      <div class="trip-summary">
-        <div><span>المسافة التقريبية</span><strong id="disp-dist">3.0 كم</strong></div>
-        <div><span>الوقت المتوقع</span><strong id="disp-time">8 دقائق</strong></div>
-        <div><span>التكلفة النهائية</span><strong id="disp-price">25 ج.م</strong></div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>سعر مقترح منك (اختياري)</label>
+          <input type="number" id="customFareInput" placeholder="اتركه فارغاً للتسعير التلقائي" oninput="updatePrices()" />
+        </div>
+        <div class="form-group">
+          <label>كود الخصم</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="promoInput" placeholder="مثال: WELCOME10" />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="applyPromo()">تطبيق</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-strip">
+        <div><span>المسافة</span><strong id="sum-dist">3.0 كم</strong></div>
+        <div><span>الوقت</span><strong id="sum-time">8 د</strong></div>
+        <div><span>الإجمالي</span><strong class="highlight" id="sum-price">25 ج.م</strong></div>
       </div>
 
       <div class="grid-2">
         <div class="form-group">
           <label>اسمك</label>
-          <input type="text" id="riderName" placeholder="الاسم" />
+          <input type="text" id="riderName" placeholder="اكتب اسمك" />
         </div>
         <div class="form-group">
-          <label>رقم الموبايل (واتساب)</label>
+          <label>رقم الموبايل</label>
           <input type="tel" id="riderPhone" placeholder="010xxxxxxxx" />
         </div>
       </div>
 
-      <div class="form-group" style="display:flex; gap:8px;">
-        <input type="text" id="promoInput" placeholder="كود الخصم (اختياري)" />
-        <button type="button" class="btn btn-secondary btn-sm" onclick="applyPromo()">تطبيق</button>
-      </div>
+      <button type="button" id="btn-order" class="btn btn-primary" onclick="submitOrder()">
+        اطلب الكابتن الآن
+      </button>
+    </section>
 
-      <button class="btn btn-primary" id="btn-order" onclick="submitOrder()">تأكيد وطلب الكابتن الآن</button>
-    </div>
-
-    <div id="rider-tracking-card" class="card" style="display:none; border-color: var(--primary);">
-      <div class="card-title">
-        <span>متابعة طلبك الحالي</span>
-        <button class="btn btn-sm btn-secondary" onclick="loadData()">تحديث</button>
+    <section id="rider-tracking-card" class="sheet-card" style="display:none; border-color: rgba(16,185,129,0.5);">
+      <div class="section-title">
+        <span>متابعة رحلتك</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadData()">تحديث</button>
       </div>
-      <div id="rider-tracking-info"></div>
-    </div>
-  </div>
+      <div id="rider-tracking-content"></div>
+    </section>
+  </main>
 
   <div id="toast" class="toast"></div>
 
